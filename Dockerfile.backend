@@ -1,0 +1,32 @@
+# Backend Dockerfile для AMSC
+FROM python:3.11-slim
+
+# Установка системных зависимостей
+RUN apt-get update && apt-get install -y \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Создание рабочей директории
+WORKDIR /app
+
+# Копирование файлов зависимостей
+COPY requirements.txt .
+
+# Установка Python зависимостей
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir python-multipart aiofiles
+
+# Копирование исходного кода
+COPY app.py .
+COPY ac_data_importer.py .
+COPY ac_database_schema.sql .
+
+# Создание директорий для данных
+RUN mkdir -p /app/ac_result /app/data
+
+# Открытие порта
+EXPOSE 8000
+
+# Запуск приложения
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # Backend API сервис
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: amsc-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      # Монтирование данных AC/ACC
+      - ./ac_result:/app/ac_result:ro
+      - ./data:/app/data
+      # Монтирование базы данных
+      - ./ac_results.db:/app/ac_results.db
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - amsc-network
+
+  # Frontend сервис  
+  frontend:
+    build:
+      context: ./DB_front_3.0
+      dockerfile: Dockerfile
+    container_name: amsc-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_TELEMETRY_DISABLED=1
+      - NEXT_PUBLIC_AC_API_BASE=http://localhost:8000
+    depends_on:
+      - backend
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - amsc-network
+
+  # Nginx reverse proxy (опционально)
+  nginx:
+    image: nginx:alpine
+    container_name: amsc-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+    profiles:
+      - production
+    networks:
+      - amsc-network
+
+networks:
+  amsc-network:
+    driver: bridge
+
+volumes:
+  ac_data:
+    driver: local
